@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TrendingUp, TrendingDown, Save, Sparkles, IndianRupee } from "lucide-react";
+import { TrendingUp, TrendingDown, Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Page } from "@/components/site-chrome";
@@ -43,16 +43,13 @@ function MaterialPricesPage() {
   return (
     <Page>
       {/* ─── Pale-Mint Header Band ─────────────────────────────────────────── */}
-      <div className="bg-[#ecffe0] dark:bg-zinc-950 border-b border-[#e5e7eb] dark:border-zinc-800 py-16 px-4 sm:px-8 -mx-4 sm:-mx-8 text-center mb-10">
+      <div className="bg-[#ecffe0] dark:bg-zinc-950 border-b border-[#e5e7eb] dark:border-zinc-800 py-14 px-4 sm:px-8 -mx-4 sm:-mx-8 text-center mb-10">
         <div className="max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white dark:bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-black dark:text-white uppercase tracking-wider mb-4 shadow-sm font-display">
-            <Sparkles size={13} className="text-[#00f0a0]" /> Live Regional Feed
-          </div>
-          <h1 className="text-4xl sm:text-6xl font-bold font-display tracking-tight text-black dark:text-white">
-            Construction Material Prices
+          <h1 className="text-4xl sm:text-5xl font-bold font-display tracking-tight text-black dark:text-white">
+            Material Prices
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-[#86909c] font-light max-w-xl mx-auto">
-            Benchmark and modify market rates for civil items. Rate changes immediately sync to all project BOQs.
+          <p className="mt-3 text-sm sm:text-base text-[#6b7280] dark:text-zinc-400 font-light max-w-xl mx-auto">
+            Set local market rates for construction materials. Updates sync across all calculators and project estimates.
           </p>
         </div>
       </div>

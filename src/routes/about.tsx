@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Home, HardHat, ClipboardList, Wrench, GraduationCap, Sparkles, ArrowRight } from "lucide-react";
+import { Home, HardHat, ClipboardList, Wrench, GraduationCap, ArrowRight } from "lucide-react";
 import { Page } from "@/components/site-chrome";
 
 export const Route = createFileRoute("/about")({
@@ -41,17 +41,13 @@ function About() {
   return (
     <Page>
       {/* ─── Pale-Mint Header Band ─────────────────────────────────────────── */}
-      <div className="bg-[#ecffe0] dark:bg-zinc-950 border-b border-[#e5e7eb] dark:border-zinc-800 py-16 px-4 sm:px-8 -mx-4 sm:-mx-8 text-center mb-12">
+      <div className="bg-[#ecffe0] dark:bg-zinc-950 border-b border-[#e5e7eb] dark:border-zinc-800 py-14 px-4 sm:px-8 -mx-4 sm:-mx-8 text-center mb-12">
         <div className="max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white dark:bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-black dark:text-white uppercase tracking-wider mb-4 shadow-sm font-display">
-            <Sparkles size={13} className="text-[#00f0a0]" /> Civil Engineering Monolith
-          </div>
-          <h1 className="text-4xl sm:text-6xl font-bold font-display tracking-tight text-black dark:text-white">
+          <h1 className="text-4xl sm:text-5xl font-bold font-display tracking-tight text-black dark:text-white">
             About BuildWise
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-[#86909c] font-light max-w-2xl mx-auto leading-relaxed">
-            Eliminating guesswork and rogue contractor margins through automated blueprint vision extraction
-            and Indian Standard Quantity Surveying formulas.
+          <p className="mt-3 text-sm sm:text-base text-[#6b7280] dark:text-zinc-400 font-light max-w-2xl mx-auto leading-relaxed">
+            Floor plan dimension extraction and Indian Standard quantity surveying for homeowners, engineers, and contractors.
           </p>
         </div>
       </div>

@@ -147,35 +147,34 @@ export function deriveQuantities(
   const totalCarpetAreaSqFt = rooms.reduce((s, r) => s + r.areaSqFt, 0) * params.numberOfFloors;
   const totalFloorAreaSqm = +(totalCarpetAreaSqFt * SQFT_TO_SQM).toFixed(1);
 
-  // 2. Wall Length & Areas
-  const extWalls = walls.filter(
-    (w) => w.wallType === "external" || w.description.toLowerCase().includes("external"),
-  );
-  const intWalls = walls.filter(
-    (w) => w.wallType === "internal" || !w.description.toLowerCase().includes("external"),
-  );
+  // 2. Wall Length & Areas (mutually exclusive partition so no wall is ever double-counted)
+  const isExternalWall = (w: Wall) =>
+    w.wallType === "external" || (!w.wallType && w.description.toLowerCase().includes("external"));
+  const extWalls = walls.filter(isExternalWall);
+  const intWalls = walls.filter((w) => !isExternalWall(w));
 
   const totalWallLengthFt = walls.reduce((s, w) => s + w.lengthFt, 0);
   const extWallLengthFt = extWalls.reduce((s, w) => s + w.lengthFt, 0);
   const intWallLengthFt = intWalls.reduce((s, w) => s + w.lengthFt, 0);
 
-  const grossWallAreaSqFt = walls.reduce((s, w) => s + w.areaSqFt, 0) * params.numberOfFloors;
-
-  // Openings deductions
+  // Openings deductions (scaled across floors)
   const doorCount = openings.filter((o) => o.type === "Door").reduce((s, o) => s + o.count, 0);
   const windowCount = openings.filter((o) => o.type === "Window").reduce((s, o) => s + o.count, 0);
-  const totalOpeningsAreaSqFt = openings.reduce((s, o) => s + o.widthFt * o.heightFt * o.count, 0);
-
-  // Deduct openings proportionally between external and internal walls (approx 70% external, 30% internal)
-  const extOpeningsAreaSqFt = totalOpeningsAreaSqFt * 0.65;
-  const intOpeningsAreaSqFt = totalOpeningsAreaSqFt * 0.35;
+  const totalOpeningsAreaSqFt =
+    openings.reduce((s, o) => s + o.widthFt * o.heightFt * o.count, 0) * params.numberOfFloors;
 
   const grossExtWallAreaSqFt = extWalls.reduce((s, w) => s + w.areaSqFt, 0) * params.numberOfFloors;
   const grossIntWallAreaSqFt = intWalls.reduce((s, w) => s + w.areaSqFt, 0) * params.numberOfFloors;
 
+  // Deduct openings proportionally between external and internal walls
+  const extShare = grossExtWallAreaSqFt + grossIntWallAreaSqFt > 0
+    ? (grossExtWallAreaSqFt > 0 && grossIntWallAreaSqFt > 0 ? 0.65 : grossExtWallAreaSqFt > 0 ? 1 : 0)
+    : 0.65;
+  const extOpeningsAreaSqFt = totalOpeningsAreaSqFt * extShare;
+  const intOpeningsAreaSqFt = totalOpeningsAreaSqFt * (1 - extShare);
+
   const netExtWallAreaSqFt = Math.max(0, grossExtWallAreaSqFt - extOpeningsAreaSqFt);
   const netIntWallAreaSqFt = Math.max(0, grossIntWallAreaSqFt - intOpeningsAreaSqFt);
-  const netTotalWallAreaSqFt = netExtWallAreaSqFt + netIntWallAreaSqFt;
 
   // 3. Earthwork Excavation
   // Foundation trenches under load-bearing walls: Trench Width = 2.5 ft, Depth = params.foundationDepthFt (default 4 ft).
