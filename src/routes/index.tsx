@@ -5,7 +5,6 @@ import {
   Building2,
   MapPin,
   User,
-  Layers,
   Trash2,
   Copy,
   CheckCircle2,
@@ -13,6 +12,7 @@ import {
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { Page } from "@/components/site-chrome";
+import { BuildingFloorsSelector } from "@/components/building-floors-selector";
 import {
   useAppStore,
   createProject,
@@ -50,7 +50,7 @@ function IndexPage() {
   const [projectName, setProjectName] = useState("");
   const [clientName, setClientName] = useState("");
   const [location, setLocation] = useState("");
-  const [projectType, setProjectType] = useState("Residential Villa (G+1)");
+  const [floors, setFloors] = useState(2);
 
   const handleCreateProject = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -64,13 +64,6 @@ function IndexPage() {
       },
       id,
     );
-    const floors = projectType.includes("G+2")
-      ? 3
-      : projectType.includes("G+1")
-        ? 2
-        : projectType.includes("G+3")
-          ? 4
-          : 1;
     paUpdateKeyParams({ numberOfFloors: floors }, id);
     toast.success(`Project "${finalName}" created.`);
     navigate({ to: "/project", search: { tab: "plan", projectId: id } });
@@ -184,36 +177,20 @@ function IndexPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <label className="block">
-                  <span className="text-xs font-semibold text-black dark:text-white flex items-center gap-1.5 mb-2 font-display">
-                    <MapPin size={14} className="text-[#00f0a0]" /> Site Location
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="City or Plot Location"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-full border border-[#e5e7eb] dark:border-zinc-700 bg-[#f2f4f5] dark:bg-zinc-900 px-5 py-3 text-sm text-black dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none focus:border-black dark:focus:border-[#00f0a0] focus:bg-white dark:focus:bg-zinc-900 transition-all font-medium"
-                  />
-                </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-black dark:text-white flex items-center gap-1.5 mb-2 font-display">
+                  <MapPin size={14} className="text-[#00f0a0]" /> Site Location
+                </span>
+                <input
+                  type="text"
+                  placeholder="City or Plot Location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full rounded-full border border-[#e5e7eb] dark:border-zinc-700 bg-[#f2f4f5] dark:bg-zinc-900 px-5 py-3 text-sm text-black dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none focus:border-black dark:focus:border-[#00f0a0] focus:bg-white dark:focus:bg-zinc-900 transition-all font-medium"
+                />
+              </label>
 
-                <label className="block">
-                  <span className="text-xs font-semibold text-black dark:text-white flex items-center gap-1.5 mb-2 font-display">
-                    <Layers size={14} className="text-[#00f0a0]" /> Building Floors
-                  </span>
-                  <select
-                    value={projectType}
-                    onChange={(e) => setProjectType(e.target.value)}
-                    className="w-full rounded-full border border-[#e5e7eb] dark:border-zinc-700 bg-[#f2f4f5] dark:bg-zinc-900 px-5 py-3 text-sm text-black dark:text-white outline-none focus:border-black dark:focus:border-[#00f0a0] focus:bg-white dark:focus:bg-zinc-900 transition-all font-medium cursor-pointer"
-                  >
-                    <option value="Single Story Bungalow">Ground Floor (G)</option>
-                    <option value="Residential Villa (G+1)">Ground + 1 (G+1)</option>
-                    <option value="Residential Villa (G+2)">Ground + 2 (G+2)</option>
-                    <option value="Commercial Complex (G+3)">Ground + 3 (G+3)</option>
-                  </select>
-                </label>
-              </div>
+              <BuildingFloorsSelector value={floors} onChange={setFloors} />
 
               <div className="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3">
                 <button

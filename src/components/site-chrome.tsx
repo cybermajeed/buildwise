@@ -1,6 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import {
-  HardHat,
   Menu,
   X,
   Home,
@@ -121,9 +120,11 @@ export function SiteSidebar() {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between px-5 border-b border-[#e5e7eb] dark:border-zinc-800">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#00f0a0] text-black border border-black shadow-sm font-display font-black text-sm">
-            <HardHat size={16} className="text-black" />
-          </span>
+          <img
+            src="/logo.jpg"
+            alt="BuildWise Logo"
+            className="h-9 w-9 rounded-full object-cover shadow-sm shrink-0"
+          />
           <div className="flex flex-col">
             <span className="text-lg font-bold font-display tracking-tight leading-none text-black dark:text-white">
               Build<span className="text-[#00f0a0]">Wise</span>
@@ -353,9 +354,11 @@ export function MobileNav() {
   return (
     <header className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-[#e5e7eb] dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 px-4 backdrop-blur-md sm:hidden">
       <Link to="/" className="flex items-center gap-2.5" onClick={() => setOpen(false)}>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#00f0a0] text-black border border-black shadow-sm font-display font-bold">
-          <HardHat size={16} />
-        </span>
+        <img
+          src="/logo.jpg"
+          alt="BuildWise Logo"
+          className="h-8 w-8 rounded-full object-cover shadow-sm shrink-0"
+        />
         <span className="text-base font-bold font-display tracking-tight text-black dark:text-white">
           Build<span className="text-[#00f0a0]">Wise</span>
         </span>

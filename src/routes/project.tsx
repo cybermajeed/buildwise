@@ -50,6 +50,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { BuildingFloorsSelector } from "@/components/building-floors-selector";
 import {
   useAppStore,
   useActiveProject,
@@ -1405,22 +1406,14 @@ function ModuleDimensionsTakeoff({
               </select>
             </label>
 
-            <label className="block rounded-lg bg-secondary/30 p-2.5">
-              <span className="text-muted-foreground font-medium block">Number of Floors</span>
-              <select
-                value={state.keyParams.numberOfFloors}
-                onChange={(e) =>
-                  paUpdateKeyParams({ numberOfFloors: Number(e.target.value) }, projectId)
-                }
-                className="mt-1 w-full bg-background border border-input rounded p-1 font-semibold outline-none cursor-pointer"
-              >
-                <option value={1}>Ground Floor (Single Story, 1 Floor)</option>
-                <option value={2}>Ground + 1 (G+1, 2 Floors)</option>
-                <option value={3}>Ground + 2 (G+2, 3 Floors)</option>
-                <option value={4}>Ground + 3 (G+3, 4 Floors)</option>
-                <option value={5}>Ground + 4 (G+4, 5 Floors)</option>
-              </select>
-            </label>
+          </div>
+
+          <div className="mt-3">
+            <BuildingFloorsSelector
+              compact
+              value={state.keyParams.numberOfFloors}
+              onChange={(floors) => paUpdateKeyParams({ numberOfFloors: floors }, projectId)}
+            />
           </div>
         </div>
       </div>
