@@ -1,12 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PaintRoller } from "lucide-react";
-import {
-  AREA_UNITS,
-  CalculatorPage,
-  LENGTH_UNITS,
-  fmt,
-  type ValueAccessor,
-} from "@/components/calculator-page";
+import { CalculatorPage } from "@/components/calculator-page";
+import { AREA_UNITS, LENGTH_UNITS, fmt, type ValueAccessor } from "@/lib/calculators";
 import { inr } from "@/lib/project-store";
 
 export const Route = createFileRoute("/calculators/paint")({
@@ -89,9 +84,7 @@ function PaintCalculatorRoute() {
             { label: "Exterior (4 Exterior Walls)", value: "exterior" },
           ],
           onChangeEffect: (val) =>
-            val === "exterior"
-              ? { coverage: 8.5, rate: 380 }
-              : { coverage: 10, rate: 320 },
+            val === "exterior" ? { coverage: 8.5, rate: 380 } : { coverage: 10, rate: 320 },
         },
         {
           key: "coats",

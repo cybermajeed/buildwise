@@ -1,12 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
-import {
-  CalculatorPage,
-  LENGTH_UNITS,
-  THICKNESS_UNITS,
-  fmt,
-  type ValueAccessor,
-} from "@/components/calculator-page";
+import { CalculatorPage } from "@/components/calculator-page";
+import { LENGTH_UNITS, THICKNESS_UNITS, fmt, type ValueAccessor } from "@/lib/calculators";
 import { useMaterialStore } from "@/lib/material-store";
 import { inr } from "@/lib/project-store";
 
@@ -54,8 +49,11 @@ function ConcreteCalculatorRoute() {
     const wet = get.num("length") * get.num("width") * get.num("depth");
     const dry = wet * 1.54;
     const grade = get.str("grade");
-    const [cPart, sPart, aPart] =
-      GRADE_RATIOS[grade] || [get.num("cement"), get.num("sand"), get.num("agg")];
+    const [cPart, sPart, aPart] = GRADE_RATIOS[grade] || [
+      get.num("cement"),
+      get.num("sand"),
+      get.num("agg"),
+    ];
     const parts = cPart + sPart + aPart;
 
     const cementVol = parts ? (dry * cPart) / parts : 0;

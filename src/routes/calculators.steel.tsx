@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Ruler } from "lucide-react";
-import {
-  CalculatorPage,
-  LENGTH_UNITS,
-  fmt,
-  type ValueAccessor,
-} from "@/components/calculator-page";
+import { CalculatorPage } from "@/components/calculator-page";
+import { LENGTH_UNITS, fmt, type ValueAccessor } from "@/lib/calculators";
 import { useMaterialStore } from "@/lib/material-store";
 import { inr } from "@/lib/project-store";
 

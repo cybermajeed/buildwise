@@ -44,3 +44,68 @@ export const calculators = [
     icon: Ruler,
   },
 ] as const;
+
+export type UnitOption = {
+  label: string;
+  value: string;
+  toBase: (v: number) => number;
+};
+
+export const LENGTH_UNITS: UnitOption[] = [
+  { label: "m", value: "m", toBase: (v) => v },
+  { label: "ft", value: "ft", toBase: (v) => v * 0.3048 },
+];
+
+export const THICKNESS_UNITS: UnitOption[] = [
+  { label: "m", value: "m", toBase: (v) => v },
+  { label: "mm", value: "mm", toBase: (v) => v / 1000 },
+  { label: "in", value: "in", toBase: (v) => v * 0.0254 },
+  { label: "ft", value: "ft", toBase: (v) => v * 0.3048 },
+];
+
+export const AREA_UNITS: UnitOption[] = [
+  { label: "m²", value: "m2", toBase: (v) => v },
+  { label: "sq.ft", value: "sqft", toBase: (v) => v * 0.092903 },
+];
+
+export type Field = {
+  key: string;
+  label: string;
+  type?: "number" | "select";
+  unit?: string;
+  units?: UnitOption[];
+  defaultUnit?: string;
+  options?: { label: string; value: string | number }[];
+  default: number | string;
+  step?: number;
+  min?: number;
+  helpText?: string;
+  visibleWhen?: (values: Record<string, string | number>) => boolean;
+  onChangeEffect?: (
+    newValue: string | number,
+    currentValues: Record<string, string | number>,
+  ) => Record<string, string | number>;
+};
+
+export type ResultRow = {
+  label: string;
+  value: string;
+  subtext?: string;
+  highlight?: boolean;
+};
+
+export type ValueAccessor = {
+  /** Numeric value converted to base unit (if field has `units`, otherwise raw number). */
+  num: (key: string) => number;
+  /** Raw numeric value without unit conversion. */
+  rawNum: (key: string) => number;
+  /** String value (useful for select fields). */
+  str: (key: string) => string;
+  /** Active unit value for a field. */
+  unit: (key: string) => string;
+};
+
+export function fmt(n: number, maxDecimals = 2): string {
+  if (!Number.isFinite(n)) return "0";
+  return n.toLocaleString("en-IN", { maximumFractionDigits: maxDecimals });
+}

@@ -22,7 +22,11 @@ export const Route = createFileRoute("/about")({
 });
 
 const users = [
-  { icon: Home, label: "Homeowners", text: "Sanity-check contractor quotes against IS standards before committing capital." },
+  {
+    icon: Home,
+    label: "Homeowners",
+    text: "Sanity-check contractor quotes against IS standards before committing capital.",
+  },
   {
     icon: HardHat,
     label: "Civil Engineers",
@@ -33,8 +37,16 @@ const users = [
     label: "Quantity Surveyors",
     text: "Generate preliminary takeoffs, dry mix conversions, and automated BOQ draft schedules.",
   },
-  { icon: Wrench, label: "General Contractors", text: "Order exact material batches, accounting for regional bulking and cutting wastage." },
-  { icon: GraduationCap, label: "Civil Students", text: "Master standard estimation formulas: dry volume ratios, D² / 162 steel rules, and IS 1200 conventions." },
+  {
+    icon: Wrench,
+    label: "General Contractors",
+    text: "Order exact material batches, accounting for regional bulking and cutting wastage.",
+  },
+  {
+    icon: GraduationCap,
+    label: "Civil Students",
+    text: "Master standard estimation formulas: dry volume ratios, D² / 162 steel rules, and IS 1200 conventions.",
+  },
 ];
 
 function About() {
@@ -47,7 +59,8 @@ function About() {
             About BuildWise
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[#6b7280] dark:text-zinc-400 font-light max-w-2xl mx-auto leading-relaxed">
-            Floor plan dimension extraction and Indian Standard quantity surveying for homeowners, engineers, and contractors.
+            Floor plan dimension extraction and Indian Standard quantity surveying for homeowners,
+            engineers, and contractors.
           </p>
         </div>
       </div>
@@ -60,14 +73,15 @@ function About() {
           </h2>
           <div className="mt-4 space-y-4 text-sm text-[#86909c] font-light leading-relaxed">
             <p>
-              Instead of hunting for formulas or rebuilding the same fragile spreadsheet on every project,
-              BuildWise derives quantities directly from architectural plan geometry. Bulking factors for dry volume
-              (1.54× for concrete, 1.33× for mortar), standard modular brick dimensions, and the universal D² / 162 rule
-              for reinforcement steel are hardcoded into the calculation core.
+              Instead of hunting for formulas or rebuilding the same fragile spreadsheet on every
+              project, BuildWise derives quantities directly from architectural plan geometry.
+              Bulking factors for dry volume (1.54× for concrete, 1.33× for mortar), standard
+              modular brick dimensions, and the universal D² / 162 rule for reinforcement steel are
+              hardcoded into the calculation core.
             </p>
             <p>
-              The result is a unified platform where drawing uploads, quantity takeoffs, market prices, and client
-              reports live together in one seamless offline-capable system.
+              The result is a unified platform where drawing uploads, quantity takeoffs, market
+              prices, and client reports live together in one seamless offline-capable system.
             </p>
           </div>
         </div>
@@ -93,9 +107,7 @@ function About() {
                   <h3 className="mt-5 text-lg font-bold font-display text-black dark:text-white">
                     {u.label}
                   </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#86909c] font-light">
-                    {u.text}
-                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#86909c] font-light">{u.text}</p>
                 </div>
               </div>
             ))}
@@ -108,7 +120,8 @@ function About() {
             Our Core Mission
           </p>
           <blockquote className="mx-auto mt-4 max-w-2xl text-2xl sm:text-4xl font-bold font-display leading-tight tracking-tight">
-            “Helping builders and engineers plan construction with absolute mathematical confidence.”
+            “Helping builders and engineers plan construction with absolute mathematical
+            confidence.”
           </blockquote>
           <div className="mt-8 flex justify-center">
             <Link to="/project" className="btn-pill-mint">

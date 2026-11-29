@@ -1,12 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Blocks } from "lucide-react";
-import {
-  CalculatorPage,
-  LENGTH_UNITS,
-  THICKNESS_UNITS,
-  fmt,
-  type ValueAccessor,
-} from "@/components/calculator-page";
+import { CalculatorPage } from "@/components/calculator-page";
+import { LENGTH_UNITS, THICKNESS_UNITS, fmt, type ValueAccessor } from "@/lib/calculators";
 import { useMaterialStore } from "@/lib/material-store";
 import { inr } from "@/lib/project-store";
 
@@ -22,7 +17,8 @@ export const Route = createFileRoute("/calculators/brick")({
       { property: "og:title", content: "Brick Calculator — BuildWise" },
       {
         property: "og:description",
-        content: "Bricks, mortar cement, sand and total cost for any wall with door/window deductions.",
+        content:
+          "Bricks, mortar cement, sand and total cost for any wall with door/window deductions.",
       },
     ],
   }),

@@ -94,8 +94,8 @@ function IndexPage() {
           </h1>
 
           <p className="mt-6 text-base sm:text-lg text-[#6b7280] dark:text-zinc-400 font-light max-w-2xl mx-auto leading-relaxed">
-            Upload a floor plan to extract room dimensions, compute IS 1200 material schedules,
-            and manage live project estimates in one workspace.
+            Upload a floor plan to extract room dimensions, compute IS 1200 material schedules, and
+            manage live project estimates in one workspace.
           </p>
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
@@ -105,10 +105,7 @@ function IndexPage() {
             >
               New Project <ArrowRight size={16} />
             </button>
-            <Link
-              to="/calculators"
-              className="btn-pill-mint text-sm sm:text-base py-3.5 px-8"
-            >
+            <Link to="/calculators" className="btn-pill-mint text-sm sm:text-base py-3.5 px-8">
               Open Calculators
             </Link>
           </div>

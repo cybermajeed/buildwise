@@ -32,7 +32,8 @@ function Calculators() {
             Civil Construction Calculators
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[#6b7280] dark:text-zinc-400 font-light max-w-xl mx-auto">
-            Calculate material quantities, mix ratios, and estimated costs under Indian Standard conventions.
+            Calculate material quantities, mix ratios, and estimated costs under Indian Standard
+            conventions.
           </p>
         </div>
       </div>
@@ -53,9 +54,7 @@ function Calculators() {
                 <h2 className="mt-6 text-xl font-bold font-display text-black dark:text-white group-hover:text-[#00f0a0] transition-colors">
                   {c.title}
                 </h2>
-                <p className="mt-2 text-xs leading-relaxed text-[#86909c] font-light">
-                  {c.short}
-                </p>
+                <p className="mt-2 text-xs leading-relaxed text-[#86909c] font-light">{c.short}</p>
               </div>
 
               <div className="mt-8 pt-4 border-t border-[#e5e7eb] dark:border-zinc-800 flex items-center justify-between text-xs font-bold text-black dark:text-white font-display">

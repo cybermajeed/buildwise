@@ -1,12 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Package } from "lucide-react";
-import {
-  AREA_UNITS,
-  CalculatorPage,
-  LENGTH_UNITS,
-  fmt,
-  type ValueAccessor,
-} from "@/components/calculator-page";
+import { CalculatorPage } from "@/components/calculator-page";
+import { AREA_UNITS, LENGTH_UNITS, fmt, type ValueAccessor } from "@/lib/calculators";
 import { useMaterialStore } from "@/lib/material-store";
 import { inr } from "@/lib/project-store";
 
@@ -42,9 +37,7 @@ function CementCalculatorRoute() {
 
   const calc = (get: ValueAccessor) => {
     const areaM2 =
-      get.str("inputMode") === "dims"
-        ? get.num("length") * get.num("height")
-        : get.num("area");
+      get.str("inputMode") === "dims" ? get.num("length") * get.num("height") : get.num("area");
     const thicknessM = get.num("thickness") / 1000;
     const wet = areaM2 * thicknessM;
     const dry = wet * 1.33;

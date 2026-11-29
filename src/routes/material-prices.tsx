@@ -12,8 +12,7 @@ export const Route = createFileRoute("/material-prices")({
       { title: "Market Material Prices — BuildWise" },
       {
         name: "description",
-        content:
-          "Live Indian construction material rates and dynamic price synchronizer for BOQs.",
+        content: "Live Indian construction material rates and dynamic price synchronizer for BOQs.",
       },
     ],
   }),
@@ -49,7 +48,8 @@ function MaterialPricesPage() {
             Material Prices
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[#6b7280] dark:text-zinc-400 font-light max-w-xl mx-auto">
-            Set local market rates for construction materials. Updates sync across all calculators and project estimates.
+            Set local market rates for construction materials. Updates sync across all calculators
+            and project estimates.
           </p>
         </div>
       </div>
@@ -76,7 +76,10 @@ function MaterialPricesPage() {
                   const diff = prevVal ? item.currentPrice - prevVal : 0;
 
                   return (
-                    <tr key={item.id} className="transition-colors hover:bg-[#f2f4f5]/50 dark:hover:bg-zinc-900/50">
+                    <tr
+                      key={item.id}
+                      className="transition-colors hover:bg-[#f2f4f5]/50 dark:hover:bg-zinc-900/50"
+                    >
                       <td className="px-6 py-4 font-bold text-black dark:text-white font-display">
                         {item.name}
                       </td>
@@ -104,14 +107,18 @@ function MaterialPricesPage() {
                         {diff !== 0 ? (
                           <div
                             className={`inline-flex items-center gap-1 text-xs font-bold font-mono px-2 py-0.5 rounded-full ${
-                              diff > 0 ? "bg-red-50 text-red-600 dark:bg-red-950/40" : "bg-[#ecffe0] text-emerald-800"
+                              diff > 0
+                                ? "bg-red-50 text-red-600 dark:bg-red-950/40"
+                                : "bg-[#ecffe0] text-emerald-800"
                             }`}
                           >
                             {diff > 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
                             {inr(Math.abs(diff))}
                           </div>
                         ) : (
-                          <span className="text-[#86909c] text-xs font-mono font-medium">Steady</span>
+                          <span className="text-[#86909c] text-xs font-mono font-medium">
+                            Steady
+                          </span>
                         )}
                         <p className="mt-1 text-[10px] text-[#86909c] font-mono">
                           Updated {new Date(item.lastUpdated).toLocaleDateString()}
