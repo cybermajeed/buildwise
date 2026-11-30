@@ -1,6 +1,41 @@
 import { createServerFn } from "@tanstack/react-start";
-import { executeFloorPlanPipeline } from "./pipeline";
 import type { UnifiedExtractionResponse } from "./types";
+
+async function resolveServerGeminiEnv(): Promise<{ apiKey?: string; model?: string }> {
+  let apiKey =
+    (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) ||
+    (typeof process !== "undefined" && process.env?.GOOGLE_API_KEY) ||
+    undefined;
+  let model = (typeof process !== "undefined" && process.env?.GEMINI_MODEL) || undefined;
+
+  if (!apiKey && typeof process !== "undefined" && process.versions?.node) {
+    try {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const envPath = path.resolve(process.cwd(), ".env");
+      if (fs.existsSync(envPath)) {
+        const content = fs.readFileSync(envPath, "utf8");
+        const keyMatch = content.match(/^\s*(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*(.+?)\s*$/m);
+        if (keyMatch?.[1]) {
+          apiKey = keyMatch[1].replace(/^["']|["']$/g, "").trim();
+        }
+        if (!model) {
+          const modelMatch = content.match(/^\s*GEMINI_MODEL\s*=\s*(.+?)\s*$/m);
+          if (modelMatch?.[1]) {
+            model = modelMatch[1].replace(/^["']|["']$/g, "").trim();
+          }
+        }
+      }
+    } catch {
+      // Ignore fs errors in edge/worker runtimes
+    }
+  }
+
+  return {
+    ...(apiKey ? { apiKey } : {}),
+    ...(model ? { model } : {}),
+  };
+}
 
 export interface AnalyzeFloorPlanInput {
   base64DataUrl: string;
@@ -21,15 +56,10 @@ export const checkVisionConfigServerFn = createServerFn({ method: "POST" })
     return (input && typeof input === "object" ? input : {}) as { apiKey?: string; model?: string };
   })
   .handler(async ({ data }) => {
-    const key =
-      data?.apiKey ||
-      (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) ||
-      (typeof process !== "undefined" && process.env?.GOOGLE_API_KEY);
+    const serverEnv = await resolveServerGeminiEnv();
+    const key = data?.apiKey?.trim() || serverEnv.apiKey;
     const hasKey = Boolean(key);
-    const requestedModel =
-      data?.model ||
-      (typeof process !== "undefined" && process.env?.GEMINI_MODEL) ||
-      "gemini-3.5-flash";
+    const requestedModel = data?.model || serverEnv.model || "gemini-3.5-flash-lite";
 
     let liveTestOk = false;
     let liveTestError: string | null = null;
@@ -46,8 +76,10 @@ export const checkVisionConfigServerFn = createServerFn({ method: "POST" })
         clearTimeout(timeout);
 
         if (res.ok) {
-          const data = (await res.json().catch(() => ({}))) as any;
-          const availableModels: string[] = (data?.models || []).map((m: any) =>
+          const data = (await res.json().catch(() => ({}))) as {
+            models?: Array<{ name?: string }>;
+          };
+          const availableModels: string[] = (data?.models || []).map((m) =>
             m.name ? m.name.replace("models/", "") : "",
           );
           liveTestOk = true;
@@ -63,15 +95,18 @@ export const checkVisionConfigServerFn = createServerFn({ method: "POST" })
             activeModel = "gemini-3.8-flash";
           }
         } else {
-          const errData = (await res.json().catch(() => ({}))) as any;
+          const errData = (await res.json().catch(() => ({}))) as {
+            error?: { message?: string };
+          };
           liveTestError =
             errData?.error?.message || `HTTP ${res.status}: Failed to authenticate with Google API`;
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const e = err instanceof Error ? err : new Error(String(err));
         liveTestError =
-          err?.name === "AbortError"
+          e.name === "AbortError"
             ? "API verification timed out after 4 seconds"
-            : err?.message || "Invalid or unreachable API key";
+            : e.message || "Invalid or unreachable API key";
       }
     }
 
@@ -108,17 +143,16 @@ export const analyzeFloorPlanServerFn = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<UnifiedExtractionResponse> => {
-    const effectiveKey =
-      data.apiKey ||
-      (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) ||
-      (typeof process !== "undefined" && process.env?.GOOGLE_API_KEY) ||
-      undefined;
+    const { executeFloorPlanPipeline } = await import("./pipeline");
+    const serverEnv = await resolveServerGeminiEnv();
+    const effectiveKey = data.apiKey?.trim() || serverEnv.apiKey;
+    const effectiveModel = data.model || serverEnv.model;
 
     return await executeFloorPlanPipeline(data.base64DataUrl, {
       fileName: data.fileName,
       mimeType: data.mimeType,
       apiKey: effectiveKey,
-      model: data.model,
+      model: effectiveModel,
       enableVLM: Boolean(effectiveKey),
     });
   });

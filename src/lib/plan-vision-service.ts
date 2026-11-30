@@ -138,11 +138,12 @@ export function extractDimensionSubstring(text: string): string | null {
 export async function testVisionConnection(
   config?: AIConfig,
 ): Promise<{ success: boolean; message: string }> {
+  const stored = getStoredAIConfig();
+  const activeKey = config?.apiKey || stored.apiKey;
+  const activeModel = config?.model || stored.model || "gemini-3.5-flash-lite";
+
   try {
     const { checkVisionConfigServerFn } = await import("./vision/server-fn");
-    const stored = getStoredAIConfig();
-    const activeKey = config?.apiKey || stored.apiKey;
-    const activeModel = config?.model || stored.model || "gemini-3.5-flash-lite";
     const serverInfo = await checkVisionConfigServerFn({
       data: { apiKey: activeKey, model: activeModel },
     });
@@ -151,9 +152,42 @@ export async function testVisionConnection(
       message: serverInfo.message,
     };
   } catch (err: any) {
+    // Fallback: if server function fails/unavailable, verify user-provided key directly
+    if (activeKey) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(activeKey)}`,
+          { signal: AbortSignal.timeout(5000) },
+        );
+        if (res.ok) {
+          return {
+            success: true,
+            message: `Gemini API key verified (${activeModel})!`,
+          };
+        }
+        const errData = (await res.json().catch(() => ({}))) as any;
+        return {
+          success: false,
+          message:
+            errData?.error?.message || `Google API returned HTTP ${res.status}. Check your key.`,
+        };
+      } catch (fetchErr: any) {
+        return {
+          success: false,
+          message: fetchErr?.message || "Failed to reach Google Gemini API.",
+        };
+      }
+    }
+
+    const rawMsg = String(err?.message || "");
+    const cleanMsg =
+      rawMsg.includes("<!doctype") || rawMsg.includes("<html")
+        ? "Server verification endpoint returned an error. Please try again or save your key directly."
+        : rawMsg || "Failed to test Gemini connection.";
+
     return {
       success: false,
-      message: err?.message || "Failed to test Gemini connection.",
+      message: cleanMsg,
     };
   }
 }
