@@ -3,10 +3,7 @@
  * Upscales and enhances contrast of floor plan images to maximize OCR text legibility.
  */
 
-export async function preprocessPlanImage(
-  dataUrl: string,
-  targetScale = 2.0,
-): Promise<string> {
+export async function preprocessPlanImage(dataUrl: string, targetScale = 2.0): Promise<string> {
   // If running in browser environment, use HTML5 Canvas for high-fidelity resampling & binarization
   if (typeof window !== "undefined" && typeof document !== "undefined") {
     return new Promise((resolve) => {
@@ -44,15 +41,15 @@ export async function preprocessPlanImage(
             const gray = 0.299 * r + 0.587 * g + 0.114 * b;
 
             // Architectural drawings are black text on white or light background.
-            // Push light grays to pure white (> 200) and dark grays to dark black (< 140)
+            // Preserve thin punctuation like ' and " (often gray 170-210 on compressed JPGs)
             let enhanced = gray;
-            if (gray > 185) {
+            if (gray > 218) {
               enhanced = 255;
-            } else if (gray < 130) {
+            } else if (gray < 140) {
               enhanced = 0;
             } else {
               // High-contrast S-curve
-              enhanced = ((gray - 130) / 55) * 255;
+              enhanced = ((gray - 140) / 78) * 255;
             }
 
             data[i] = enhanced;

@@ -151,10 +151,32 @@ export function parseImperialToken(rawToken: string): {
   if (!token) return null;
 
   // 1. Inches-only: e.g. 36", 36'', 9", 12 in (never treat as feet)
-  const inchOnly = token.match(/^(\d{1,3}(?:\.\d+)?)\s*(?:"|in(?:ch(?:es)?)?)$/i);
+  //    Also recover OCR-dropped apostrophe in 3+ digit room tokens (e.g. 116" -> 11'-6", 510" -> 5'-10")
+  const inchOnly = token.match(/^(\d{1,4}(?:\.\d+)?)\s*(?:"|in(?:ch(?:es)?)?)$/i);
   if (inchOnly && inchOnly[1]) {
-    const inches = parseFloat(inchOnly[1]);
+    const rawStr = inchOnly[1];
+    const inches = parseFloat(rawStr);
     if (inches > 0) {
+      if (!rawStr.includes(".") && rawStr.length >= 3 && inches >= 100) {
+        const last2 = parseInt(rawStr.slice(-2), 10);
+        const prefix2 = parseInt(rawStr.slice(0, -2), 10);
+        if ((last2 === 10 || last2 === 11) && prefix2 >= 3 && prefix2 <= 40) {
+          return {
+            totalFeet: prefix2 + last2 / 12,
+            hasUnitMarker: true,
+            formatted: `${prefix2}'-${last2}"`,
+          };
+        }
+        const last1 = parseInt(rawStr.slice(-1), 10);
+        const prefix1 = parseInt(rawStr.slice(0, -1), 10);
+        if (last1 < 10 && prefix1 >= 4 && prefix1 <= 40) {
+          return {
+            totalFeet: prefix1 + last1 / 12,
+            hasUnitMarker: true,
+            formatted: last1 > 0 ? `${prefix1}'-${last1}"` : `${prefix1}'`,
+          };
+        }
+      }
       return {
         totalFeet: inches / 12,
         hasUnitMarker: true,
