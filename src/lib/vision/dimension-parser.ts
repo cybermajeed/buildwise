@@ -54,16 +54,14 @@ export function parseArchitecturalDimension(raw: string): ParsedDimensionResult 
   }
 
   // 2. Metric Millimeters: e.g. "3600 x 4200", "3000 X 3000 mm", "3600 × 4200"
-  const metricMm = clean.match(
-    /^(\d{3,5})\s*(?:mm)?\s*(?:[xX*×by/]|and)\s*(\d{3,5})\s*(?:mm)?$/i,
-  );
+  const metricMm = clean.match(/^(\d{3,5})\s*(?:mm)?\s*(?:[xX*×by/]|and)\s*(\d{3,5})\s*(?:mm)?$/i);
   if (metricMm && metricMm[1] && metricMm[2]) {
     const mm1 = parseInt(metricMm[1], 10);
     const mm2 = parseInt(metricMm[2], 10);
     if (mm1 >= 300 && mm2 >= 300 && mm1 <= 50000 && mm2 <= 50000) {
       const wFt = +(mm1 / 304.8).toFixed(2);
       const lFt = +(mm2 / 304.8).toFixed(2);
-      const areaOriginal = +( (mm1 / 1000) * (mm2 / 1000) ).toFixed(2); // m²
+      const areaOriginal = +((mm1 / 1000) * (mm2 / 1000)).toFixed(2); // m²
       const areaSqFt = +(wFt * lFt).toFixed(1);
       return {
         width: mm1,
@@ -80,29 +78,24 @@ export function parseArchitecturalDimension(raw: string): ParsedDimensionResult 
     }
   }
 
-  // 3. Imperial Feet & Inches: e.g. "14'-6\" x 12'-0\"", "14'6\" x 12'0\"", "14' x 12'", "14'-6\"X12'-0\""
-  const imperialMatch = clean.match(
-    /^(\d{1,2})\s*(?:['’]|ft)?\s*-?\s*(\d{1,2})?\s*(?:["”]|in)?\s*(?:[xX*×by/]|and)\s*(\d{1,2})\s*(?:['’]|ft)?\s*-?\s*(\d{1,2})?\s*(?:["”]|in)?$/i,
-  );
-  if (imperialMatch && imperialMatch[1] && imperialMatch[3]) {
-    // Exclude strings that look like decimals (e.g. 3.0 x 3.0)
-    if (!clean.includes(".")) {
-      const ft1 = parseInt(imperialMatch[1], 10);
-      const in1 = imperialMatch[2] ? parseInt(imperialMatch[2], 10) : 0;
-      const ft2 = parseInt(imperialMatch[3], 10);
-      const in2 = imperialMatch[4] ? parseInt(imperialMatch[4], 10) : 0;
-
-      if (in1 < 12 && in2 < 12 && ft1 > 0 && ft2 > 0 && ft1 <= 150 && ft2 <= 150) {
-        const wFt = +(ft1 + in1 / 12).toFixed(2);
-        const lFt = +(ft2 + in2 / 12).toFixed(2);
-        const areaSqFt = +(wFt * lFt).toFixed(1);
+  // 3. Imperial Feet & Inches:
+  //    Supports x' (feet), x'' or x" (inches), x'-y", x' y'', etc.
+  const twoPartMatch = clean.match(/^(.+?)\s*(?:[xX*×]|by|and)\s*(.+)$/i);
+  if (twoPartMatch && twoPartMatch[1] && twoPartMatch[2]) {
+    const left = parseImperialToken(twoPartMatch[1]);
+    const right = parseImperialToken(twoPartMatch[2]);
+    if (left && right && (left.hasUnitMarker || right.hasUnitMarker)) {
+      const wFt = +left.totalFeet.toFixed(2);
+      const lFt = +right.totalFeet.toFixed(2);
+      if (wFt > 0 && lFt > 0 && wFt <= 200 && lFt <= 200) {
+        const areaSqFt = +(wFt * lFt).toFixed(2);
         return {
           width: wFt,
           length: lFt,
           unit: "feet",
-          originalText: clean,
-          widthFormatted: in1 > 0 ? `${ft1}'-${in1}"` : `${ft1}'`,
-          lengthFormatted: in2 > 0 ? `${ft2}'-${in2}"` : `${ft2}'`,
+          originalText: raw.trim(),
+          widthFormatted: left.formatted,
+          lengthFormatted: right.formatted,
           widthFt: wFt,
           lengthFt: lFt,
           areaSqFt,
@@ -144,11 +137,89 @@ export function parseArchitecturalDimension(raw: string): ParsedDimensionResult 
 }
 
 /**
+ * Parses a single imperial length token:
+ * - x' or x ft -> feet
+ * - x'' or x" or x in -> inches (converted to feet: inches / 12)
+ * - x'-y" or x' y'' -> feet + inches / 12
+ */
+export function parseImperialToken(rawToken: string): {
+  totalFeet: number;
+  hasUnitMarker: boolean;
+  formatted: string;
+} | null {
+  const token = rawToken.trim();
+  if (!token) return null;
+
+  // 1. Inches-only: e.g. 36", 36'', 9", 12 in (never treat as feet)
+  const inchOnly = token.match(/^(\d{1,3}(?:\.\d+)?)\s*(?:"|in(?:ch(?:es)?)?)$/i);
+  if (inchOnly && inchOnly[1]) {
+    const inches = parseFloat(inchOnly[1]);
+    if (inches > 0) {
+      return {
+        totalFeet: inches / 12,
+        hasUnitMarker: true,
+        formatted: `${inches}"`,
+      };
+    }
+    return null;
+  }
+
+  // 2. Feet + Inches: e.g. 14'-6", 14' 6", 14'6", 14'-0", 14 ft 6 in
+  const ftIn = token.match(/^(\d{1,3})\s*(?:'|ft)\s*-?\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|in)?$/i);
+  if (ftIn && ftIn[1] && ftIn[2]) {
+    const ft = parseInt(ftIn[1], 10);
+    const inches = parseFloat(ftIn[2]);
+    if (ft >= 0 && inches >= 0 && inches < 12 && (ft > 0 || inches > 0)) {
+      return {
+        totalFeet: ft + inches / 12,
+        hasUnitMarker: true,
+        formatted: inches > 0 ? `${ft}'-${inches}"` : `${ft}'`,
+      };
+    }
+    return null;
+  }
+
+  // 3. Feet-only: e.g. 14', 12.5', 10 ft
+  const ftOnly = token.match(/^(\d{1,3}(?:\.\d+)?)\s*(?:'|ft)$/i);
+  if (ftOnly && ftOnly[1]) {
+    const ft = parseFloat(ftOnly[1]);
+    if (ft > 0) {
+      return {
+        totalFeet: ft,
+        hasUnitMarker: true,
+        formatted: `${ft}'`,
+      };
+    }
+    return null;
+  }
+
+  // 4. Bare number (only valid when paired with an explicit unit marker on the other side)
+  const bare = token.match(/^(\d{1,3}(?:\.\d+)?)$/);
+  if (bare && bare[1]) {
+    const ft = parseFloat(bare[1]);
+    if (ft > 0) {
+      return {
+        totalFeet: ft,
+        hasUnitMarker: false,
+        formatted: `${ft}'`,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Normalizes dimension string to recover missing decimal points and clean delimiters.
+ * Converts '' / ’’ / ″ (double prime) to " (inches) and ’ / ′ (single prime) to ' (feet).
  */
 export function normalizeDimensionText(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
   let s = raw.replace(/[|=_—[\]]+/g, " ");
+  // Normalize double-single-quotes and double-prime to ASCII double quote (inches)
+  s = s.replace(/''|’’|[”″]/g, '"');
+  // Normalize curly single quote and prime to ASCII single quote (feet)
+  s = s.replace(/[’′]/g, "'");
   // Normalize "X-", "X_", "X /"
   s = s.replace(/[xX*×by/]\s*[-_]\s*/g, " X ");
   // Normalize missing decimal points in metric notations: e.g. "30M" -> "3.0M", "23M" -> "2.3M", "20M" -> "2.0M"
@@ -180,9 +251,9 @@ export function extractDimensionCallout(text: string): string | null {
   const mm = normalized.match(/\b\d{3,5}\s*(?:mm)?\s*(?:[xX*×by/]|and)\s*\d{3,5}\s*(?:mm)?\b/i);
   if (mm) return mm[0].trim();
 
-  // 4. Imperial feet and inches: "14'-6\" x 12'-0\"", "14'6\" x 12'0\"", "14' x 12'"
+  // 4. Imperial feet and inches: "14'-6\" x 12'-0\"", "14'6\" x 12'0\"", "14' x 12'", "36\" x 84\""
   const imp = normalized.match(
-    /\b\d{1,2}\s*(?:['’]|ft)?\s*-?\s*\d{0,2}\s*(?:["”]|in)?\s*(?:[xX*×by/]|and)\s*\d{1,2}\s*(?:['’]|ft)?\s*-?\s*\d{0,2}\s*(?:["”]|in)?(?:\b|$|\s)/i,
+    /\b\d{1,3}(?:\.\d+)?\s*(?:'|ft)?\s*-?\s*(?:\d{1,2}(?:\.\d+)?)?\s*(?:"|in)?\s*(?:[xX*×]|by|and)\s*\d{1,3}(?:\.\d+)?\s*(?:'|ft)?\s*-?\s*(?:\d{1,2}(?:\.\d+)?)?\s*(?:"|in)?(?=\s|$|[^a-zA-Z0-9'"])/i,
   );
   if (imp && imp[0].trim().length > 3) return imp[0].trim();
 
@@ -196,7 +267,16 @@ export function extractDimensionCallout(text: string): string | null {
  */
 export function classifyArchitecturalEntity(rawName: string): {
   category: "room" | "opening" | "structural" | "annotation";
-  roomType?: "bedroom" | "living" | "kitchen" | "dining" | "toilet" | "balcony" | "corridor" | "utility" | "other";
+  roomType?:
+    | "bedroom"
+    | "living"
+    | "kitchen"
+    | "dining"
+    | "toilet"
+    | "balcony"
+    | "corridor"
+    | "utility"
+    | "other";
   openingType?: "Door" | "Window" | "Ventilator" | "Opening";
   structuralType?: "Wall" | "Column" | "Beam" | "Staircase" | "Slab";
   normalizedName: string;
@@ -267,7 +347,11 @@ export function classifyArchitecturalEntity(rawName: string): {
   }
 
   // 3. ROOMS & FUNCTIONAL SPACES (Strict matching with OCR autocorrect)
-  if (/\b(?:master\s*bed(?:room)?|bed\s*room|bedroom|bed\s*\d+|guest\s*bed(?:room)?|bdrm)\b/i.test(lower)) {
+  if (
+    /\b(?:master\s*bed(?:room)?|bed\s*room|bedroom|bed\s*\d+|guest\s*bed(?:room)?|bdrm)\b/i.test(
+      lower,
+    )
+  ) {
     return { category: "room", roomType: "bedroom", normalizedName: "Bedroom" };
   }
   if (
@@ -277,13 +361,19 @@ export function classifyArchitecturalEntity(rawName: string): {
   ) {
     return { category: "room", roomType: "living", normalizedName: "Living Room" };
   }
-  if (/\b(?:kitchen|modular\s*kitchen|pantry|dry\s*kitchen|wet\s*kitchen|ktchn|kitch)\b/i.test(lower)) {
+  if (
+    /\b(?:kitchen|modular\s*kitchen|pantry|dry\s*kitchen|wet\s*kitchen|ktchn|kitch)\b/i.test(lower)
+  ) {
     return { category: "room", roomType: "kitchen", normalizedName: "Kitchen" };
   }
   if (/\b(?:dining(?:\s+room|\s+area|\s+hall)?|dinning|dining\s*hall)\b/i.test(lower)) {
     return { category: "room", roomType: "dining", normalizedName: "Dining" };
   }
-  if (/\b(?:bath(?:room)?|toilet|w\.?c\.?|wash\s*room|powder\s*room|attached\s*toilet|restroom)\b/i.test(lower)) {
+  if (
+    /\b(?:bath(?:room)?|toilet|w\.?c\.?|wash\s*room|powder\s*room|attached\s*toilet|restroom)\b/i.test(
+      lower,
+    )
+  ) {
     return { category: "room", roomType: "toilet", normalizedName: "Bathroom" };
   }
   if (/\b(?:balcony|terrace|verandah?|sitout|deck|balc)\b/i.test(lower)) {
@@ -292,7 +382,11 @@ export function classifyArchitecturalEntity(rawName: string): {
   if (/\b(?:porch|portico|foyer|entry|entrance|corridor|passage|lobby)\b/i.test(lower)) {
     return { category: "room", roomType: "corridor", normalizedName: cleanLabel(cleaned) };
   }
-  if (/\b(?:utility|wash\s*area|store(?:room)?|storage|pooja|puja|prayer|study|office|gym)\b/i.test(lower)) {
+  if (
+    /\b(?:utility|wash\s*area|store(?:room)?|storage|pooja|puja|prayer|study|office|gym)\b/i.test(
+      lower,
+    )
+  ) {
     return { category: "room", roomType: "utility", normalizedName: cleanLabel(cleaned) };
   }
 

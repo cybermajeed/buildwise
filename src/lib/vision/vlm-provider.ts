@@ -5,6 +5,7 @@ import type {
   ExtractedStructuralElement,
   ExtractedAnnotation,
 } from "./types";
+import { parseArchitecturalDimension } from "./dimension-parser";
 
 export interface IVLMProvider {
   name: string;
@@ -36,11 +37,16 @@ RULE 2: NEVER CONFUSE UNRELATED MEASUREMENTS.
 - Do NOT interpret furniture dimensions or wall thickness (e.g. 9" wall, 230mm) as room dimensions.
 - Categorize doors and windows into the "openings" array, NOT the "rooms" array.
 
-RULE 3: PRESERVE ORIGINAL MEASUREMENTS EXACTLY.
+RULE 3: PRESERVE ORIGINAL MEASUREMENTS & DISTINGUISH FEET (') FROM INCHES ('' OR ").
+- CRITICAL IMPERIAL RULE:
+  - Single quote x' (e.g. 12', 14') means FEET (1' = 1 foot).
+  - Double quote x" or two single quotes x'' (e.g. 6", 6'', 9'', 36'') means INCHES (1'' = 1/12 foot).
+  - NEVER treat x'' or x" as feet! For example: 10'-6'' = 10.5 feet; 36'' = 3.0 feet (36 inches); 9'' = 0.75 feet (9 inches).
 - If the drawing says "3.0M X 3.0M", set width: 3.0, length: 3.0, unit: "meters", original_text: "3.0M X 3.0M".
 - If the drawing says "3.0M X 2.0M", set width: 3.0, length: 2.0, unit: "meters", original_text: "3.0M X 2.0M".
 - If the drawing says "3.0M X 2.3M", set width: 3.0, length: 2.3, unit: "meters", original_text: "3.0M X 2.3M".
-- If the drawing says "14'-6\\" X 12'-0\\"", set width: 14.5, length: 12.0, unit: "feet", original_text: "14'-6\\" X 12'-0\\"".
+- If the drawing says "14'-6\\" X 12'-0\\"" or "14'-6'' X 12'-0''", set width: 14.5, length: 12.0, unit: "feet", original_text: "14'-6\\" X 12'-0\\"".
+- If an opening says "36'' X 84''" or "36\\" X 84\\"", set width: 3.0, height: 7.0, unit: "feet", original_text: "36'' X 84''".
 - If the drawing says "3600 X 4200", set width: 3600, length: 4200, unit: "millimeters", original_text: "3600 X 4200".
 Do NOT silently convert units or discard the original text.
 
@@ -217,7 +223,9 @@ Never leave rooms unmeasured with 0. Extract doors, windows, and structural note
           continue;
         }
 
-        const data = (await res.json()) as any;
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
         const candidate = data?.candidates?.[0];
         const rawText = candidate?.content?.parts?.[0]?.text;
 
@@ -227,101 +235,140 @@ Never leave rooms unmeasured with 0. Extract doors, windows, and structural note
 
         let cleaned = rawText.trim();
         if (cleaned.startsWith("```json")) {
-          cleaned = cleaned.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+          cleaned = cleaned
+            .replace(/^```json\s*/i, "")
+            .replace(/```\s*$/, "")
+            .trim();
         } else if (cleaned.startsWith("```")) {
-          cleaned = cleaned.replace(/^```\s*/, "").replace(/```\s*$/, "").trim();
+          cleaned = cleaned
+            .replace(/^```\s*/, "")
+            .replace(/```\s*$/, "")
+            .trim();
         }
 
-        const parsed = JSON.parse(cleaned);
+        const parsed: unknown = JSON.parse(cleaned);
         return this.normalizeVLMOutput(parsed);
-      } catch (err: any) {
-        lastError = err;
-        console.warn(
-          `[Gemini VLM] Model ${currentModel} error:`,
-          err?.message || err,
-        );
+      } catch (err: unknown) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        console.warn(`[Gemini VLM] Model ${currentModel} error:`, lastError.message);
       }
     }
 
     throw lastError || new Error("Failed to process floor plan with Gemini VLM");
   }
 
-  private normalizeVLMOutput(raw: any): StructuredFloorPlanData {
-    const rawRooms = Array.isArray(raw?.rooms) ? raw.rooms : [];
-    const rawOpenings = Array.isArray(raw?.openings) ? raw.openings : [];
-    const rawStructural = Array.isArray(raw?.structural_elements)
-      ? raw.structural_elements
+  private normalizeVLMOutput(rawInput: unknown): StructuredFloorPlanData {
+    const raw = (rawInput && typeof rawInput === "object" ? rawInput : {}) as Record<
+      string,
+      unknown
+    >;
+    const rawRooms = Array.isArray(raw.rooms) ? (raw.rooms as Record<string, unknown>[]) : [];
+    const rawOpenings = Array.isArray(raw.openings)
+      ? (raw.openings as Record<string, unknown>[])
       : [];
-    const rawAnnotations = Array.isArray(raw?.unclassified_annotations)
-      ? raw.unclassified_annotations
+    const rawStructural = Array.isArray(raw.structural_elements)
+      ? (raw.structural_elements as Record<string, unknown>[])
+      : [];
+    const rawAnnotations = Array.isArray(raw.unclassified_annotations)
+      ? (raw.unclassified_annotations as Record<string, unknown>[])
       : [];
 
-    const rooms: ExtractedRoom[] = rawRooms.map((r: any, idx: number) => {
+    const detectedUnitRaw =
+      raw.detected_unit === "meters" ||
+      raw.detected_unit === "millimeters" ||
+      raw.detected_unit === "feet"
+        ? raw.detected_unit
+        : null;
+
+    const rooms: ExtractedRoom[] = rawRooms.map((r, idx: number) => {
+      // If original_text is present, deterministically parse it so ' (feet) vs ''/" (inches) are exact
+      const origText = typeof r.original_text === "string" ? r.original_text : null;
+      const parsedOrig = origText ? parseArchitecturalDimension(origText) : null;
+
+      const resolvedWidth = parsedOrig ? parsedOrig.width : r.width;
+      const resolvedLength = parsedOrig ? parsedOrig.length : r.length;
+      const resolvedUnit = parsedOrig
+        ? parsedOrig.unit
+        : r.unit === "meters" || r.unit === "millimeters" || r.unit === "feet"
+          ? r.unit
+          : null;
+
       const hasDims =
-        typeof r.width === "number" &&
-        typeof r.length === "number" &&
-        r.width > 0 &&
-        r.length > 0;
+        typeof resolvedWidth === "number" &&
+        typeof resolvedLength === "number" &&
+        resolvedWidth > 0 &&
+        resolvedLength > 0;
 
-      const detectedUnit = raw?.detected_unit || r.unit || "meters";
+      const detectedUnit = detectedUnitRaw || resolvedUnit || "meters";
 
       return {
         id: `vlm_r_${idx + 1}`,
-        name: r.name || `Space ${idx + 1}`,
+        name: typeof r.name === "string" && r.name ? r.name : `Space ${idx + 1}`,
         category: "room",
-        roomType: r.roomType || "other",
-        width: hasDims ? r.width : null,
-        length: hasDims ? r.length : null,
-        unit: hasDims ? r.unit || detectedUnit : null,
-        original_text: r.original_text || null,
+        roomType: (typeof r.roomType === "string"
+          ? r.roomType
+          : "other") as ExtractedRoom["roomType"],
+        width: hasDims ? (resolvedWidth as number) : null,
+        length: hasDims ? (resolvedLength as number) : null,
+        unit: hasDims ? resolvedUnit || detectedUnit : null,
+        original_text: origText,
         confidence: typeof r.confidence === "number" ? r.confidence : 0.9,
         verification_status: hasDims
-          ? r.verification_status || "verified"
+          ? ((typeof r.verification_status === "string"
+              ? r.verification_status
+              : "verified") as ExtractedRoom["verification_status"])
           : "unmeasured",
-        bounding_box: r.bounding_box || undefined,
+        bounding_box: (r.bounding_box as ExtractedRoom["bounding_box"]) || undefined,
       };
     });
 
-    const openings: ExtractedOpening[] = rawOpenings.map(
-      (op: any, idx: number) => ({
+    const openings: ExtractedOpening[] = rawOpenings.map((op, idx: number) => {
+      const origText = typeof op.original_text === "string" ? op.original_text : null;
+      const parsedOp = origText ? parseArchitecturalDimension(origText) : null;
+      const opUnit =
+        parsedOp?.unit ||
+        (op.unit === "meters" || op.unit === "millimeters" || op.unit === "feet" ? op.unit : null);
+      return {
         id: `vlm_op_${idx + 1}`,
-        name: op.name || `Opening ${idx + 1}`,
+        name: typeof op.name === "string" && op.name ? op.name : `Opening ${idx + 1}`,
         category: "opening",
-        type: op.type || "Door",
-        width: typeof op.width === "number" ? op.width : null,
-        height: typeof op.height === "number" ? op.height : null,
-        unit: op.unit || null,
-        original_text: op.original_text || null,
+        type: (typeof op.type === "string" ? op.type : "Door") as ExtractedOpening["type"],
+        width: parsedOp ? parsedOp.width : typeof op.width === "number" ? op.width : null,
+        height: parsedOp ? parsedOp.length : typeof op.height === "number" ? op.height : null,
+        unit: opUnit,
+        original_text: origText,
         count: typeof op.count === "number" ? op.count : 1,
         confidence: typeof op.confidence === "number" ? op.confidence : 0.9,
-        verification_status: op.verification_status || "verified",
-        bounding_box: op.bounding_box || undefined,
-      }),
-    );
+        verification_status: (typeof op.verification_status === "string"
+          ? op.verification_status
+          : "verified") as ExtractedOpening["verification_status"],
+        bounding_box: (op.bounding_box as ExtractedOpening["bounding_box"]) || undefined,
+      };
+    });
 
     const structuralElements: ExtractedStructuralElement[] = rawStructural.map(
-      (st: any, idx: number) => ({
+      (st, idx: number) => ({
         id: `vlm_st_${idx + 1}`,
-        name: st.name || `Structural ${idx + 1}`,
+        name: typeof st.name === "string" && st.name ? st.name : `Structural ${idx + 1}`,
         category: "structural",
-        type: st.type || "Wall",
-        dimensionText: st.dimensionText || null,
+        type: (typeof st.type === "string"
+          ? st.type
+          : "Wall") as ExtractedStructuralElement["type"],
+        dimensionText: typeof st.dimensionText === "string" ? st.dimensionText : null,
         unit: st.dimensionText ? "millimeters" : null,
         confidence: typeof st.confidence === "number" ? st.confidence : 0.9,
       }),
     );
 
-    const annotations: ExtractedAnnotation[] = rawAnnotations.map(
-      (ann: any, idx: number) => ({
-        id: `vlm_ann_${idx + 1}`,
-        text: ann.text || "",
-        category: "annotation",
-        confidence: typeof ann.confidence === "number" ? ann.confidence : 0.8,
-      }),
-    );
+    const annotations: ExtractedAnnotation[] = rawAnnotations.map((ann, idx: number) => ({
+      id: `vlm_ann_${idx + 1}`,
+      text: typeof ann.text === "string" ? ann.text : "",
+      category: "annotation",
+      confidence: typeof ann.confidence === "number" ? ann.confidence : 0.8,
+    }));
 
     return {
-      detected_unit: raw?.detected_unit || null,
+      detected_unit: detectedUnitRaw,
       rooms,
       openings,
       structural_elements: structuralElements,
