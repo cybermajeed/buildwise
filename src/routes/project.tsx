@@ -610,6 +610,31 @@ function ModulePlanDrawings({
     }
   };
 
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith("image/") || item.type === "application/pdf") {
+          const blob = item.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            const ext = item.type === "application/pdf" ? "pdf" : item.type.split("/")[1] || "png";
+            const namedFile =
+              blob.name && blob.name !== "image.png"
+                ? blob
+                : new File([blob], `pasted-floor-plan.${ext}`, { type: item.type });
+            toast.info("Pasted floor plan from clipboard");
+            void handleFile(namedFile);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+
   return (
     <div className="space-y-6">
       {/* Visualizer Top Actions */}
@@ -861,6 +886,7 @@ function ModulePlanDrawings({
         selectedRoomId={selectedRoomId}
         onSelectRoom={(r) => setSelectedRoomId(r.id)}
         onUploadClick={() => fileRef.current?.click()}
+        onFileDrop={(file) => void handleFile(file)}
       />
 
       {/* Plan Details & Controls */}

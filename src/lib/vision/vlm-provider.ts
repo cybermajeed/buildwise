@@ -162,12 +162,17 @@ ${
    - For architectural spaces without printed text (such as BATHROOM or PORCH): deduce their dimensions using architectural scale and alignment with adjacent walls (e.g. Porch aligns with Living Room width 3.0m; Bathroom fits between the bedrooms), mark status as 'estimated'.
 Never leave rooms unmeasured with 0. Extract doors, windows, and structural notes. Return ONLY valid JSON adhering to the specified schema.`;
 
-    // Fast priority chain: requested model, then ultra-fast flash-lite, then standard flash
+    // Fast priority chain: requested model, then ultra-fast flash-lite and latest flash fallbacks
     const modelsToAttempt = [
       primaryModel,
-      ...["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"].filter(
-        (m) => m !== primaryModel,
-      ),
+      ...[
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash",
+      ].filter((m) => m !== primaryModel),
     ];
 
     let lastError: Error | null = null;
@@ -208,7 +213,7 @@ Never leave rooms unmeasured with 0. Extract doors, windows, and structural note
               "Content-Type": "application/json",
             },
             body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(15000), // 15s timeout
+            signal: AbortSignal.timeout(10000), // 10s timeout per model for fast failover
           },
         );
 

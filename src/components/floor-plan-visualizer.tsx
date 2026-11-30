@@ -1,4 +1,9 @@
-import { useState, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useState,
+  useRef,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { ZoomIn, ZoomOut, RotateCcw, Sliders, FileImage, UploadCloud } from "lucide-react";
 import type { Room, Opening, Wall } from "@/lib/plan-analysis-store";
 
@@ -11,6 +16,7 @@ interface FloorPlanVisualizerProps {
   onSelectRoom?: ((room: Room) => void) | undefined;
   selectedRoomId?: string | null | undefined;
   onUploadClick?: (() => void) | undefined;
+  onFileDrop?: ((file: File) => void) | undefined;
 }
 
 export function FloorPlanVisualizer({
@@ -22,12 +28,14 @@ export function FloorPlanVisualizer({
   onSelectRoom,
   selectedRoomId,
   onUploadClick,
+  onFileDrop,
 }: FloorPlanVisualizerProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [startPan, setStartPan] = useState({ x: 0, y: 0 });
   const [highContrast, setHighContrast] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Compute total extracted area
@@ -134,10 +142,42 @@ export function FloorPlanVisualizer({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        className={`relative min-h-[380px] max-h-[560px] overflow-auto select-none bg-zinc-950 flex items-center justify-center p-6 ${
+        onDragOver={(e: ReactDragEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (onFileDrop) setIsDragOver(true);
+        }}
+        onDragEnter={(e: ReactDragEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (onFileDrop) setIsDragOver(true);
+        }}
+        onDragLeave={(e: ReactDragEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.currentTarget === e.target) setIsDragOver(false);
+        }}
+        onDrop={(e: ReactDragEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDragOver(false);
+          const dropped = e.dataTransfer?.files?.[0];
+          if (dropped && onFileDrop) {
+            onFileDrop(dropped);
+          }
+        }}
+        className={`relative min-h-[380px] max-h-[560px] overflow-auto select-none bg-zinc-950 flex items-center justify-center p-6 transition-all ${
           previewUrl && zoom > 1 ? "cursor-grab active:cursor-grabbing" : ""
-        }`}
+        } ${isDragOver ? "ring-2 ring-inset ring-[#00f0a0] bg-zinc-900" : ""}`}
       >
+        {isDragOver && (
+          <div className="pointer-events-none absolute inset-3 z-20 rounded-2xl border-2 border-dashed border-[#00f0a0] bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center text-center p-6">
+            <UploadCloud size={32} className="text-[#00f0a0] mb-2" />
+            <p className="text-sm font-bold font-display text-white">
+              Drop Floor Plan Image or PDF Here
+            </p>
+          </div>
+        )}
         {previewUrl ? (
           /* Authentic Uploaded Blueprint Viewer - ZERO fake CAD overlays */
           <div
@@ -166,8 +206,11 @@ export function FloorPlanVisualizer({
               No Architectural Plan Uploaded
             </h3>
             <p className="text-xs text-zinc-400 mt-2 leading-relaxed font-light">
-              Upload your architectural floor plan, blueprint, or scan (JPG, PNG, PDF) to extract
-              dimensions, rooms, and opening schedules.
+              Upload, drag &amp; drop, or paste (
+              <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono text-[10px]">
+                Ctrl+V
+              </kbd>
+              ) your floor plan (JPG, PNG, PDF) to extract dimensions, rooms, and opening schedules.
             </p>
             {onUploadClick && (
               <button
