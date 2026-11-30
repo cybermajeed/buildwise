@@ -40,16 +40,14 @@ export async function preprocessPlanImage(dataUrl: string, targetScale = 2.0): P
             // Luminance
             const gray = 0.299 * r + 0.587 * g + 0.114 * b;
 
-            // Architectural drawings are black text on white or light background.
-            // Preserve thin punctuation like ' and " (often gray 170-210 on compressed JPGs)
+            // Gentle contrast stretch that preserves thin ' and " punctuation without JPEG halo noise
             let enhanced = gray;
-            if (gray > 218) {
+            if (gray > 225) {
               enhanced = 255;
-            } else if (gray < 140) {
+            } else if (gray < 110) {
               enhanced = 0;
             } else {
-              // High-contrast S-curve
-              enhanced = ((gray - 140) / 78) * 255;
+              enhanced = ((gray - 110) / 115) * 255;
             }
 
             data[i] = enhanced;

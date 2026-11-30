@@ -80,7 +80,7 @@ export function parseArchitecturalDimension(raw: string): ParsedDimensionResult 
 
   // 3. Imperial Feet & Inches:
   //    Supports x' (feet), x'' or x" (inches), x'-y", x' y'', etc.
-  const twoPartMatch = clean.match(/^(.+?)\s*(?:[xX*×]|by|and)\s*(.+)$/i);
+  const twoPartMatch = clean.match(/^(.+?)(?:\s*[xX*×]\s*|\s+(?:by|and)\s+)(.+)$/i);
   if (twoPartMatch && twoPartMatch[1] && twoPartMatch[2]) {
     const left = parseImperialToken(twoPartMatch[1]);
     const right = parseImperialToken(twoPartMatch[2]);
@@ -137,6 +137,41 @@ export function parseArchitecturalDimension(raw: string): ParsedDimensionResult 
 }
 
 /**
+ * Recovers feet + inches when OCR drops the apostrophe in 3+ digit tokens
+ * (e.g. "116'" or "116\"" -> 11'-6", "510'" -> 5'-10").
+ */
+function recoverMergedFeetInches(rawStr: string): {
+  totalFeet: number;
+  hasUnitMarker: boolean;
+  formatted: string;
+} | null {
+  const num = parseFloat(rawStr);
+  if (rawStr.includes(".") || rawStr.length < 3 || num < 100) return null;
+
+  const last2 = parseInt(rawStr.slice(-2), 10);
+  const prefix2 = parseInt(rawStr.slice(0, -2), 10);
+  if ((last2 === 10 || last2 === 11) && prefix2 >= 3 && prefix2 <= 40) {
+    return {
+      totalFeet: prefix2 + last2 / 12,
+      hasUnitMarker: true,
+      formatted: `${prefix2}'-${last2}"`,
+    };
+  }
+
+  const last1 = parseInt(rawStr.slice(-1), 10);
+  const prefix1 = parseInt(rawStr.slice(0, -1), 10);
+  if (last1 < 10 && prefix1 >= 4 && prefix1 <= 40) {
+    return {
+      totalFeet: prefix1 + last1 / 12,
+      hasUnitMarker: true,
+      formatted: last1 > 0 ? `${prefix1}'-${last1}"` : `${prefix1}'`,
+    };
+  }
+
+  return null;
+}
+
+/**
  * Parses a single imperial length token:
  * - x' or x ft -> feet
  * - x'' or x" or x in -> inches (converted to feet: inches / 12)
@@ -151,37 +186,18 @@ export function parseImperialToken(rawToken: string): {
   if (!token) return null;
 
   // 1. Inches-only: e.g. 36", 36'', 9", 12 in (never treat as feet)
-  //    Also recover OCR-dropped apostrophe in 3+ digit room tokens (e.g. 116" -> 11'-6", 510" -> 5'-10")
   const inchOnly = token.match(/^(\d{1,4}(?:\.\d+)?)\s*(?:"|in(?:ch(?:es)?)?)$/i);
   if (inchOnly && inchOnly[1]) {
     const rawStr = inchOnly[1];
     const inches = parseFloat(rawStr);
     if (inches > 0) {
-      if (!rawStr.includes(".") && rawStr.length >= 3 && inches >= 100) {
-        const last2 = parseInt(rawStr.slice(-2), 10);
-        const prefix2 = parseInt(rawStr.slice(0, -2), 10);
-        if ((last2 === 10 || last2 === 11) && prefix2 >= 3 && prefix2 <= 40) {
-          return {
-            totalFeet: prefix2 + last2 / 12,
-            hasUnitMarker: true,
-            formatted: `${prefix2}'-${last2}"`,
-          };
+      return (
+        recoverMergedFeetInches(rawStr) || {
+          totalFeet: inches / 12,
+          hasUnitMarker: true,
+          formatted: `${inches}"`,
         }
-        const last1 = parseInt(rawStr.slice(-1), 10);
-        const prefix1 = parseInt(rawStr.slice(0, -1), 10);
-        if (last1 < 10 && prefix1 >= 4 && prefix1 <= 40) {
-          return {
-            totalFeet: prefix1 + last1 / 12,
-            hasUnitMarker: true,
-            formatted: last1 > 0 ? `${prefix1}'-${last1}"` : `${prefix1}'`,
-          };
-        }
-      }
-      return {
-        totalFeet: inches / 12,
-        hasUnitMarker: true,
-        formatted: `${inches}"`,
-      };
+      );
     }
     return null;
   }
@@ -202,15 +218,18 @@ export function parseImperialToken(rawToken: string): {
   }
 
   // 3. Feet-only: e.g. 14', 12.5', 10 ft
-  const ftOnly = token.match(/^(\d{1,3}(?:\.\d+)?)\s*(?:'|ft)$/i);
+  const ftOnly = token.match(/^(\d{1,4}(?:\.\d+)?)\s*(?:'|ft)$/i);
   if (ftOnly && ftOnly[1]) {
-    const ft = parseFloat(ftOnly[1]);
+    const rawStr = ftOnly[1];
+    const ft = parseFloat(rawStr);
     if (ft > 0) {
-      return {
-        totalFeet: ft,
-        hasUnitMarker: true,
-        formatted: `${ft}'`,
-      };
+      return (
+        recoverMergedFeetInches(rawStr) || {
+          totalFeet: ft,
+          hasUnitMarker: true,
+          formatted: `${ft}'`,
+        }
+      );
     }
     return null;
   }

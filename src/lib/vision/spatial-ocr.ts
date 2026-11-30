@@ -33,9 +33,7 @@ interface OCRLineBlock {
  * Extracts text with bounding boxes and performs spatial proximity association
  * between room labels and dimension callouts.
  */
-export async function runSpatialOCR(
-  imageDataUrl: string,
-): Promise<{
+export async function runSpatialOCR(imageDataUrl: string): Promise<{
   structuredData: StructuredFloorPlanData;
   rawText: string;
   lineBlocks: OCRLineBlock[];
@@ -203,10 +201,10 @@ export async function runSpatialOCR(
             const dx = candCenterX - labelCenterX;
             const dy = candTopY - labelBottomY;
 
-            // In architectural drawings, dimensions are printed 0 to 90px below the room label
-            // and horizontally aligned within ±110px tolerance
-            const isBelow = dy >= -5 && dy <= 95;
-            const isHorizontallyAligned = Math.abs(dx) <= 120;
+            // In 2x upscaled architectural drawings, dimensions are printed 0 to 160px below the room label
+            // and horizontally aligned within ±180px tolerance
+            const isBelow = dy >= -10 && dy <= 160;
+            const isHorizontallyAligned = Math.abs(dx) <= 180;
 
             if (isBelow && isHorizontallyAligned) {
               const distance = Math.sqrt(dx * dx + dy * dy);
