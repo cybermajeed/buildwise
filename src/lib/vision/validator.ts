@@ -144,41 +144,17 @@ export function validateAndCrossCheck(
       }
     }
 
-    // 4. Missing dimension check: Deduce dimensions proportionally from scale if not printed
-    if (width === null || length === null) {
-      const isMetricDrawing =
-        vlmData?.detected_unit === "meters" ||
-        vlmData?.detected_unit === "millimeters" ||
-        sourceRooms.some((r) => r.unit === "meters" || r.unit === "millimeters");
-
-      const lowerName = room.name.toLowerCase();
-      if (lowerName.includes("bath") || lowerName.includes("toilet") || lowerName.includes("wc") || room.roomType === "toilet") {
-        width = isMetricDrawing ? 1.8 : 6.0;
-        length = isMetricDrawing ? 1.5 : 5.0;
-        unit = isMetricDrawing ? "meters" : "feet";
-        status = "estimated";
-        notes = "Deduced from architectural scale (standard bath/toilet module)";
-        warnings.push(`Room "${room.name}" dimensions deduced from architectural scale (${width} x ${length} ${unit}).`);
-      } else if (lowerName.includes("porch") || lowerName.includes("balcony") || lowerName.includes("verandah") || room.roomType === "balcony") {
-        width = isMetricDrawing ? 3.0 : 10.0;
-        length = isMetricDrawing ? 1.2 : 4.0;
-        unit = isMetricDrawing ? "meters" : "feet";
-        status = "estimated";
-        notes = "Deduced from architectural scale (adjacent wall alignment)";
-        warnings.push(`Room "${room.name}" dimensions deduced from architectural scale (${width} x ${length} ${unit}).`);
-      } else if (lowerName.includes("corridor") || lowerName.includes("hall") || lowerName.includes("passage") || room.roomType === "corridor") {
-        width = isMetricDrawing ? 1.2 : 4.0;
-        length = isMetricDrawing ? 2.4 : 8.0;
-        unit = isMetricDrawing ? "meters" : "feet";
-        status = "estimated";
-        notes = "Deduced from circulation corridor proportion";
-      } else {
-        width = isMetricDrawing ? 3.0 : 10.0;
-        length = isMetricDrawing ? 3.0 : 10.0;
-        unit = isMetricDrawing ? "meters" : "feet";
-        status = "estimated";
-        notes = "Deduced from typical residential room module";
-      }
+    // 4. Strict rule: Only include rooms with explicitly given/printed dimensions; ignore unmeasured spaces
+    if (
+      width === null ||
+      length === null ||
+      width <= 0 ||
+      length <= 0 ||
+      status === "estimated" ||
+      status === "unmeasured"
+    ) {
+      warnings.push(`Ignored "${room.name}" (no explicit dimensions printed in drawing).`);
+      continue;
     }
 
     // 5. Calculate area ONLY when both dimensions are strictly present
@@ -190,8 +166,8 @@ export function validateAndCrossCheck(
         areaOriginalUnit = +(width * length).toFixed(2);
         areaSqFt = +(width * 3.28084 * length * 3.28084).toFixed(1);
       } else if (unit === "millimeters") {
-        areaOriginalUnit = +( (width / 1000) * (length / 1000) ).toFixed(2);
-        areaSqFt = +( (width / 304.8) * (length / 304.8) ).toFixed(1);
+        areaOriginalUnit = +((width / 1000) * (length / 1000)).toFixed(2);
+        areaSqFt = +((width / 304.8) * (length / 304.8)).toFixed(1);
       } else {
         // Feet
         areaOriginalUnit = +(width * length).toFixed(1);
@@ -213,9 +189,8 @@ export function validateAndCrossCheck(
   }
 
   // Cross-check Openings (combine VLM and OCR openings without duplicates)
-  const openings: ExtractedOpening[] = vlmData && vlmData.openings.length > 0
-    ? vlmData.openings
-    : ocrData.openings;
+  const openings: ExtractedOpening[] =
+    vlmData && vlmData.openings.length > 0 ? vlmData.openings : ocrData.openings;
 
   // Filter out any openings mistakenly categorized as rooms
   const finalRooms = validatedRooms.filter((r) => {
@@ -247,7 +222,8 @@ export function validateAndCrossCheck(
       rooms: finalRooms,
       openings,
       structural_elements: vlmData?.structural_elements || ocrData.structural_elements,
-      unclassified_annotations: vlmData?.unclassified_annotations || ocrData.unclassified_annotations,
+      unclassified_annotations:
+        vlmData?.unclassified_annotations || ocrData.unclassified_annotations,
     },
     warnings,
     discrepancies,

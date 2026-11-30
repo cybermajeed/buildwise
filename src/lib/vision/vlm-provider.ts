@@ -26,10 +26,10 @@ Your task is to analyze the uploaded architectural floor plan drawing, automatic
 
 CRITICAL RULES YOU MUST STRICTLY FOLLOW:
 
-RULE 1: PRECISE EXTRACTION AND ARCHITECTURAL SCALE DEDUCTION.
-- AUTOMATICALLY DETECT UNIT: Check if the diagram uses "meters" (e.g. 3.0M X 3.0M), "millimeters" (e.g. 3000 X 3000), or "feet" (e.g. 10'-0" X 10'-0"). Return this in detected_unit.
-- EXPLICIT CALLOUTS: For rooms with explicitly printed dimensions (e.g. BEDROOM 3.0M X 3.0M, KITCHEN 3.0M X 2.0M, DINING 3.0M X 2.3M, LIVING ROOM 3.0M X 3.0M): extract the exact width, length, unit, and original_text. Mark verification_status as "verified".
-- SPACES WITHOUT CALLOUTS (e.g. BATHROOM, PORCH, TOILET): DO NOT leave them at 0 or unmeasured! Deduce their realistic architectural dimensions based on architectural drawing scale and alignment with adjacent measured walls (e.g. Porch width aligns with Living Room 3.0m x depth ~1.2m; Bathroom fits between the two 3.0m bedrooms, approximately 1.5m to 2.0m x 1.2m to 2.0m). Mark verification_status as "estimated", set original_text to null, and use the detected unit.
+RULE 1: STRICTLY EXTRACT ONLY ROOMS WITH EXPLICITLY PRINTED DIMENSIONS.
+- AUTOMATICALLY DETECT UNIT: Check if the diagram uses "meters" (e.g. 3.0M X 3.0M), "millimeters" (e.g. 3000 X 3000), or "feet" (e.g. 10'-0" X 10'-0", 11'6" X 10'6"). Return this in detected_unit.
+- EXPLICIT CALLOUTS ONLY: Extract ONLY rooms/spaces that have explicitly printed dimensions in the drawing (e.g. BEDROOM 3.0M X 3.0M, KITCHEN 3.0M X 2.0M, DINING 3.0M X 2.3M, LIVING ROOM 3.0M X 3.0M). Extract exact width, length, unit, and original_text, and mark verification_status as "verified".
+- IGNORE UNMEASURED SPACES: If a room or place (e.g. BATHROOM, PORCH, CORRIDOR, HALL) has NO printed dimensions in the drawing, IGNORE IT completely — do NOT include it in "rooms" and NEVER invent, guess, or estimate dimensions!
 
 RULE 2: NEVER CONFUSE UNRELATED MEASUREMENTS.
 - Do NOT interpret door opening dimensions (e.g. D1: 1.0M X 2.1M or 3'0" X 7'0") as room dimensions.
@@ -157,10 +157,10 @@ ${
     : ""
 }
 1. Automatically detect the primary unit of measurement used in the diagram (e.g. 'meters', 'millimeters', or 'feet').
-2. Extract all rooms and spaces:
-   - For rooms with explicitly printed dimensions (e.g. BEDROOM 3.0M X 3.0M, KITCHEN 3.0M X 2.0M, DINING 3.0M X 2.3M, LIVING ROOM 3.0M X 3.0M): extract exact width, length, and mark status as 'verified'.
-   - For architectural spaces without printed text (such as BATHROOM or PORCH): deduce their dimensions using architectural scale and alignment with adjacent walls (e.g. Porch aligns with Living Room width 3.0m; Bathroom fits between the bedrooms), mark status as 'estimated'.
-Never leave rooms unmeasured with 0. Extract doors, windows, and structural notes. Return ONLY valid JSON adhering to the specified schema.`;
+2. Extract ONLY rooms and spaces that have explicitly printed dimensions on the drawing:
+   - Extract exact width, length, original_text, and mark verification_status as 'verified'.
+   - Ignore any room or space that has no printed dimensions. Never invent, guess, or estimate dimensions.
+Extract doors, windows, and structural notes if explicitly labeled. Return ONLY valid JSON adhering to the specified schema.`;
 
     // Fast priority chain: requested model, then ultra-fast flash-lite and latest flash fallbacks
     const modelsToAttempt = [
